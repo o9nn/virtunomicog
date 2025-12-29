@@ -15,6 +15,8 @@ import Market from "./pages/Market";
 import Finance from "./pages/Finance";
 import Leaderboard from "./pages/Leaderboard";
 import Production from "./pages/Production";
+import Agents from "./pages/Agents";
+import WorldEvents from "./pages/WorldEvents";
 
 function Router() {
   return (
@@ -28,6 +30,8 @@ function Router() {
       <Route path="/finance" component={Finance} />
       <Route path="/leaderboard" component={Leaderboard} />
       <Route path="/production" component={Production} />
+      <Route path="/agents" component={Agents} />
+      <Route path="/world" component={WorldEvents} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>

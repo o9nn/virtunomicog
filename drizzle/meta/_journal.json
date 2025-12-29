@@ -15,6 +15,13 @@
       "when": 1766980685932,
       "tag": "0001_overconfident_bucky",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1767015387140,
+      "tag": "0002_familiar_invaders",
+      "breakpoints": true
     }
   ]
 }

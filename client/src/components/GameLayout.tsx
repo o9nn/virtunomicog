@@ -39,6 +39,8 @@ import {
   Wallet,
   Loader2,
   Cog,
+  Brain,
+  Globe,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -49,6 +51,8 @@ const menuItems = [
   { icon: Cog, label: "Production", path: "/production" },
   { icon: ShoppingCart, label: "Market", path: "/market" },
   { icon: Wallet, label: "Finance", path: "/finance" },
+  { icon: Brain, label: "AI Agents", path: "/agents" },
+  { icon: Globe, label: "World Events", path: "/world" },
   { icon: Trophy, label: "Leaderboard", path: "/leaderboard" },
 ];
 

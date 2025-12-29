@@ -45,3 +45,19 @@
 - [x] Performance optimization
 - [x] Mobile responsiveness improvements
 
+## Phase 8: DreamCog Integration (Dream-Vortex)
+- [x] Agent schema with Big Five personality traits
+- [x] Agent emotional states tracking
+- [x] Agent motivations and memories
+- [x] Agent relationships system
+- [x] Worlds and world events
+- [x] Scheduled events system
+- [x] Event propagation (business ↔ narrative)
+- [x] Lore entries database
+- [x] Agent decisions logging
+- [x] Agent Decision Engine service
+- [x] Event Bridge service
+- [x] Agent API routes
+- [x] Agent UI components
+- [x] World-Economy synchronization
+

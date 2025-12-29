@@ -344,3 +344,396 @@ export const inventoryRelations = relations(inventory, ({ one }) => ({
     references: [resourceTypes.id],
   }),
 }));
+
+
+// ============================================================================
+// DREAMCOG INTEGRATION - Advanced Agentic Simulation
+// ============================================================================
+
+// ============================================================================
+// AGENTS - AI-driven entities with personality and behavior
+// ============================================================================
+export const agents = mysqlTable("agents", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId"), // Optional: link to player company
+  name: varchar("name", { length: 128 }).notNull(),
+  type: mysqlEnum("type", [
+    "customer",
+    "supplier",
+    "employee",
+    "partner",
+    "investor",
+    "competitor",
+  ]).notNull(),
+  avatar: varchar("avatar", { length: 512 }),
+  bio: text("bio"),
+  // Big Five Personality Traits (0-100 scale)
+  openness: int("openness").default(50).notNull(),
+  conscientiousness: int("conscientiousness").default(50).notNull(),
+  extraversion: int("extraversion").default(50).notNull(),
+  agreeableness: int("agreeableness").default(50).notNull(),
+  neuroticism: int("neuroticism").default(50).notNull(),
+  // Behavioral tendencies
+  impulsiveness: int("impulsiveness").default(50).notNull(),
+  riskTolerance: int("riskTolerance").default(50).notNull(),
+  empathy: int("empathy").default(50).notNull(),
+  leadership: int("leadership").default(50).notNull(),
+  independence: int("independence").default(50).notNull(),
+  // Autonomy settings
+  autonomyLevel: int("autonomyLevel").default(50).notNull(), // How much independent action
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Agent = typeof agents.$inferSelect;
+export type InsertAgent = typeof agents.$inferInsert;
+
+// ============================================================================
+// AGENT EMOTIONAL STATES - Current emotional state of agents
+// ============================================================================
+export const agentEmotionalStates = mysqlTable("agent_emotional_states", {
+  id: int("id").autoincrement().primaryKey(),
+  agentId: int("agentId").notNull(),
+  // Core emotions (0-100 scale)
+  happiness: int("happiness").default(50).notNull(),
+  satisfaction: int("satisfaction").default(50).notNull(),
+  stress: int("stress").default(30).notNull(),
+  anger: int("anger").default(10).notNull(),
+  fear: int("fear").default(10).notNull(),
+  trust: int("trust").default(50).notNull(),
+  // Psychological needs (0-100 fulfillment)
+  needFinancialSecurity: int("needFinancialSecurity").default(50).notNull(),
+  needRecognition: int("needRecognition").default(50).notNull(),
+  needAutonomy: int("needAutonomy").default(50).notNull(),
+  needBelonging: int("needBelonging").default(50).notNull(),
+  needGrowth: int("needGrowth").default(50).notNull(),
+  // Overall state
+  overallMood: int("overallMood").default(50).notNull(),
+  stressLevel: int("stressLevel").default(30).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AgentEmotionalState = typeof agentEmotionalStates.$inferSelect;
+export type InsertAgentEmotionalState = typeof agentEmotionalStates.$inferInsert;
+
+// ============================================================================
+// AGENT MOTIVATIONS - Goals and aspirations
+// ============================================================================
+export const agentMotivations = mysqlTable("agent_motivations", {
+  id: int("id").autoincrement().primaryKey(),
+  agentId: int("agentId").notNull(),
+  type: mysqlEnum("type", [
+    "short_term",
+    "long_term",
+    "core_value",
+  ]).notNull(),
+  description: text("description").notNull(),
+  priority: int("priority").default(50).notNull(), // 1-100
+  progress: int("progress").default(0).notNull(), // 0-100
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  completedAt: timestamp("completedAt"),
+});
+
+export type AgentMotivation = typeof agentMotivations.$inferSelect;
+export type InsertAgentMotivation = typeof agentMotivations.$inferInsert;
+
+// ============================================================================
+// AGENT MEMORIES - Experience tracking
+// ============================================================================
+export const agentMemories = mysqlTable("agent_memories", {
+  id: int("id").autoincrement().primaryKey(),
+  agentId: int("agentId").notNull(),
+  type: mysqlEnum("type", [
+    "experience",
+    "knowledge",
+    "trauma",
+    "achievement",
+    "relationship",
+  ]).notNull(),
+  content: text("content").notNull(),
+  emotionalImpact: int("emotionalImpact").default(0).notNull(), // -100 to 100
+  importance: int("importance").default(50).notNull(), // 1-100
+  relatedAgentId: int("relatedAgentId"),
+  relatedCompanyId: int("relatedCompanyId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  expiresAt: timestamp("expiresAt"), // Some memories fade
+});
+
+export type AgentMemory = typeof agentMemories.$inferSelect;
+export type InsertAgentMemory = typeof agentMemories.$inferInsert;
+
+// ============================================================================
+// AGENT RELATIONSHIPS - Connections between agents
+// ============================================================================
+export const agentRelationships = mysqlTable("agent_relationships", {
+  id: int("id").autoincrement().primaryKey(),
+  agentId1: int("agentId1").notNull(),
+  agentId2: int("agentId2").notNull(),
+  type: mysqlEnum("type", [
+    "business",
+    "personal",
+    "professional",
+    "familial",
+    "competitive",
+    "mentor",
+    "ally",
+    "neutral",
+    "hostile",
+  ]).notNull(),
+  // Relationship metrics (0-100)
+  trust: int("trust").default(50).notNull(),
+  affection: int("affection").default(50).notNull(),
+  respect: int("respect").default(50).notNull(),
+  loyalty: int("loyalty").default(50).notNull(),
+  dependency: int("dependency").default(0).notNull(),
+  tension: int("tension").default(0).notNull(),
+  // History
+  interactionCount: int("interactionCount").default(0).notNull(),
+  lastInteraction: timestamp("lastInteraction"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AgentRelationship = typeof agentRelationships.$inferSelect;
+export type InsertAgentRelationship = typeof agentRelationships.$inferInsert;
+
+// ============================================================================
+// WORLDS - Narrative world settings
+// ============================================================================
+export const worlds = mysqlTable("worlds", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 128 }).notNull(),
+  genre: mysqlEnum("genre", [
+    "modern",
+    "historical",
+    "futuristic",
+    "fantasy",
+    "steampunk",
+    "cyberpunk",
+  ]).default("modern").notNull(),
+  description: text("description"),
+  timePeriod: varchar("timePeriod", { length: 64 }),
+  technologyLevel: int("technologyLevel").default(50).notNull(), // 1-100
+  economicSystem: mysqlEnum("economicSystem", [
+    "capitalism",
+    "socialism",
+    "mixed",
+    "feudal",
+    "post_scarcity",
+  ]).default("capitalism").notNull(),
+  worldRules: json("worldRules").$type<Record<string, unknown>>(),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type World = typeof worlds.$inferSelect;
+export type InsertWorld = typeof worlds.$inferInsert;
+
+// ============================================================================
+// WORLD EVENTS - Narrative events that affect the game world
+// ============================================================================
+export const worldEvents = mysqlTable("world_events", {
+  id: int("id").autoincrement().primaryKey(),
+  worldId: int("worldId").notNull(),
+  type: mysqlEnum("type", [
+    "economic",
+    "political",
+    "natural",
+    "technological",
+    "social",
+    "conflict",
+    "discovery",
+  ]).notNull(),
+  name: varchar("name", { length: 256 }).notNull(),
+  description: text("description"),
+  importance: int("importance").default(50).notNull(), // 1-100
+  // Effects on game mechanics
+  effects: json("effects").$type<{
+    marketPriceModifier?: Record<string, number>;
+    taxRateModifier?: number;
+    demandModifier?: Record<string, number>;
+    supplyModifier?: Record<string, number>;
+    reputationModifier?: number;
+  }>(),
+  // Affected areas
+  affectedCityIds: json("affectedCityIds").$type<number[]>(),
+  affectedResourceIds: json("affectedResourceIds").$type<number[]>(),
+  // Timing
+  startTurn: int("startTurn").notNull(),
+  endTurn: int("endTurn"),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type WorldEvent = typeof worldEvents.$inferSelect;
+export type InsertWorldEvent = typeof worldEvents.$inferInsert;
+
+// ============================================================================
+// SCHEDULED EVENTS - Future events to be triggered
+// ============================================================================
+export const scheduledEvents = mysqlTable("scheduled_events", {
+  id: int("id").autoincrement().primaryKey(),
+  worldId: int("worldId"),
+  type: mysqlEnum("type", [
+    "world_event",
+    "agent_action",
+    "market_change",
+    "narrative_trigger",
+  ]).notNull(),
+  triggerType: mysqlEnum("triggerType", [
+    "time_based",
+    "condition_based",
+    "recurring",
+  ]).notNull(),
+  triggerTurn: int("triggerTurn"),
+  triggerCondition: json("triggerCondition").$type<{
+    type: string;
+    params: Record<string, unknown>;
+  }>(),
+  eventData: json("eventData").$type<Record<string, unknown>>().notNull(),
+  priority: int("priority").default(50).notNull(),
+  isProcessed: boolean("isProcessed").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ScheduledEvent = typeof scheduledEvents.$inferSelect;
+export type InsertScheduledEvent = typeof scheduledEvents.$inferInsert;
+
+// ============================================================================
+// AGENT DECISIONS - Log of agent decision-making with reasoning
+// ============================================================================
+export const agentDecisions = mysqlTable("agent_decisions", {
+  id: int("id").autoincrement().primaryKey(),
+  agentId: int("agentId").notNull(),
+  decisionType: mysqlEnum("decisionType", [
+    "trade",
+    "negotiation",
+    "investment",
+    "hiring",
+    "partnership",
+    "conflict",
+    "cooperation",
+  ]).notNull(),
+  context: json("context").$type<Record<string, unknown>>().notNull(),
+  options: json("options").$type<{ id: string; description: string; score: number }[]>().notNull(),
+  chosenOption: varchar("chosenOption", { length: 64 }).notNull(),
+  reasoning: text("reasoning").notNull(),
+  // Personality influence breakdown
+  personalityFactors: json("personalityFactors").$type<{
+    openness: number;
+    conscientiousness: number;
+    extraversion: number;
+    agreeableness: number;
+    neuroticism: number;
+  }>(),
+  emotionalFactors: json("emotionalFactors").$type<{
+    mood: number;
+    stress: number;
+    trust: number;
+  }>(),
+  outcome: mysqlEnum("outcome", ["pending", "success", "failure", "neutral"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AgentDecision = typeof agentDecisions.$inferSelect;
+export type InsertAgentDecision = typeof agentDecisions.$inferInsert;
+
+// ============================================================================
+// EVENT PROPAGATION - Cross-system event triggers
+// ============================================================================
+export const eventPropagation = mysqlTable("event_propagation", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceType: mysqlEnum("sourceType", ["business", "narrative", "agent"]).notNull(),
+  sourceEventId: int("sourceEventId").notNull(),
+  sourceEventType: varchar("sourceEventType", { length: 64 }).notNull(),
+  targetType: mysqlEnum("targetType", ["business", "narrative", "agent"]).notNull(),
+  targetEventType: varchar("targetEventType", { length: 64 }).notNull(),
+  propagationData: json("propagationData").$type<Record<string, unknown>>(),
+  isProcessed: boolean("isProcessed").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  processedAt: timestamp("processedAt"),
+});
+
+export type EventPropagation = typeof eventPropagation.$inferSelect;
+export type InsertEventPropagation = typeof eventPropagation.$inferInsert;
+
+// ============================================================================
+// LORE ENTRIES - World knowledge database
+// ============================================================================
+export const loreEntries = mysqlTable("lore_entries", {
+  id: int("id").autoincrement().primaryKey(),
+  worldId: int("worldId").notNull(),
+  category: mysqlEnum("category", [
+    "history",
+    "legend",
+    "culture",
+    "religion",
+    "politics",
+    "science",
+    "economics",
+    "geography",
+  ]).notNull(),
+  title: varchar("title", { length: 256 }).notNull(),
+  content: text("content").notNull(),
+  isPublic: boolean("isPublic").default(true).notNull(),
+  tags: json("tags").$type<string[]>(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type LoreEntry = typeof loreEntries.$inferSelect;
+export type InsertLoreEntry = typeof loreEntries.$inferInsert;
+
+// ============================================================================
+// DREAMCOG RELATIONS
+// ============================================================================
+export const agentsRelations = relations(agents, ({ one, many }) => ({
+  company: one(companies, {
+    fields: [agents.companyId],
+    references: [companies.id],
+  }),
+  emotionalState: one(agentEmotionalStates),
+  motivations: many(agentMotivations),
+  memories: many(agentMemories),
+  decisions: many(agentDecisions),
+}));
+
+export const agentEmotionalStatesRelations = relations(agentEmotionalStates, ({ one }) => ({
+  agent: one(agents, {
+    fields: [agentEmotionalStates.agentId],
+    references: [agents.id],
+  }),
+}));
+
+export const agentMotivationsRelations = relations(agentMotivations, ({ one }) => ({
+  agent: one(agents, {
+    fields: [agentMotivations.agentId],
+    references: [agents.id],
+  }),
+}));
+
+export const agentMemoriesRelations = relations(agentMemories, ({ one }) => ({
+  agent: one(agents, {
+    fields: [agentMemories.agentId],
+    references: [agents.id],
+  }),
+  relatedAgent: one(agents, {
+    fields: [agentMemories.relatedAgentId],
+    references: [agents.id],
+  }),
+}));
+
+export const worldEventsRelations = relations(worldEvents, ({ one }) => ({
+  world: one(worlds, {
+    fields: [worldEvents.worldId],
+    references: [worlds.id],
+  }),
+}));
+
+export const loreEntriesRelations = relations(loreEntries, ({ one }) => ({
+  world: one(worlds, {
+    fields: [loreEntries.worldId],
+    references: [worlds.id],
+  }),
+}));

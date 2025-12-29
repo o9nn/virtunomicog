@@ -512,7 +512,7 @@ export const appRouter = router({
       }),
   }),
 
-  // ============================================================================
+   // ============================================================================
   // GAME STATE ROUTES
   // ============================================================================
   game: router({
@@ -520,6 +520,236 @@ export const appRouter = router({
       return await getGameState();
     }),
   }),
-});
 
+  // ============================================================================
+  // AGENT ROUTES (DreamCog Integration)
+  // ============================================================================
+  agent: router({
+    // Create a new agent
+    create: protectedProcedure
+      .input(
+        z.object({
+          name: z.string().min(2).max(128),
+          type: z.enum(["customer", "supplier", "employee", "partner", "investor", "competitor"]),
+          bio: z.string().optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { agentBrain } = await import("./services/agentBrain");
+        const company = await getCompanyByUserId(ctx.user.id);
+        return await agentBrain.createAgent({
+          name: input.name,
+          type: input.type,
+          companyId: company?.id,
+          bio: input.bio,
+        });
+      }),
+
+    // Get agent by ID
+    get: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const { drizzle } = await import("drizzle-orm/mysql2");
+        const { agents, agentEmotionalStates, agentMotivations } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const db = drizzle(process.env.DATABASE_URL!);
+        
+        const [agent] = await db.select().from(agents).where(eq(agents.id, input.id)).limit(1);
+        if (!agent) return null;
+        
+        const [emotional] = await db.select().from(agentEmotionalStates).where(eq(agentEmotionalStates.agentId, input.id)).limit(1);
+        const motivations = await db.select().from(agentMotivations).where(eq(agentMotivations.agentId, input.id));
+        
+        return { ...agent, emotionalState: emotional, motivations };
+      }),
+
+    // List agents for company
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const { drizzle } = await import("drizzle-orm/mysql2");
+      const { agents } = await import("../drizzle/schema");
+      const { eq, isNull, or } = await import("drizzle-orm");
+      const db = drizzle(process.env.DATABASE_URL!);
+      
+      const company = await getCompanyByUserId(ctx.user.id);
+      if (!company) {
+        return db.select().from(agents).where(isNull(agents.companyId));
+      }
+      return db.select().from(agents).where(
+        or(eq(agents.companyId, company.id), isNull(agents.companyId))
+      );
+    }),
+
+    // Make agent decision
+    decide: protectedProcedure
+      .input(
+        z.object({
+          agentId: z.number(),
+          context: z.object({
+            type: z.enum(["trade", "negotiation", "investment", "hiring", "partnership", "conflict", "cooperation"]),
+            situation: z.string(),
+            options: z.array(
+              z.object({
+                id: z.string(),
+                description: z.string(),
+                expectedOutcome: z.string(),
+                riskLevel: z.number().min(0).max(100),
+                potentialReward: z.number().min(0).max(100),
+                requiresCooperation: z.boolean(),
+                requiresConflict: z.boolean(),
+              })
+            ),
+            relatedAgentId: z.number().optional(),
+            relatedCompanyId: z.number().optional(),
+          }),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { agentBrain } = await import("./services/agentBrain");
+        return await agentBrain.makeDecision(input.agentId, input.context);
+      }),
+
+    // Get agent decisions history
+    decisions: protectedProcedure
+      .input(z.object({ agentId: z.number(), limit: z.number().min(1).max(50).optional() }))
+      .query(async ({ input }) => {
+        const { drizzle } = await import("drizzle-orm/mysql2");
+        const { agentDecisions } = await import("../drizzle/schema");
+        const { eq, desc } = await import("drizzle-orm");
+        const db = drizzle(process.env.DATABASE_URL!);
+        
+        return db.select()
+          .from(agentDecisions)
+          .where(eq(agentDecisions.agentId, input.agentId))
+          .orderBy(desc(agentDecisions.createdAt))
+          .limit(input.limit || 10);
+      }),
+  }),
+
+  // ============================================================================
+  // WORLD ROUTES (DreamCog Integration)
+  // ============================================================================
+  world: router({
+    // Create a new world
+    create: protectedProcedure
+      .input(
+        z.object({
+          name: z.string().min(2).max(128),
+          genre: z.enum(["modern", "historical", "futuristic", "fantasy", "steampunk", "cyberpunk"]).optional(),
+          description: z.string().optional(),
+          timePeriod: z.string().optional(),
+          technologyLevel: z.number().min(1).max(100).optional(),
+          economicSystem: z.enum(["capitalism", "socialism", "mixed", "feudal", "post_scarcity"]).optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { worldEconomy } = await import("./services/worldEconomy");
+        return await worldEconomy.createWorld(input);
+      }),
+
+    // Get world state
+    state: protectedProcedure
+      .input(z.object({ worldId: z.number() }))
+      .query(async ({ input }) => {
+        const { worldEconomy } = await import("./services/worldEconomy");
+        return await worldEconomy.getWorldState(input.worldId);
+      }),
+
+    // Get world lore
+    lore: protectedProcedure
+      .input(z.object({ worldId: z.number(), category: z.string().optional() }))
+      .query(async ({ input }) => {
+        const { worldEconomy } = await import("./services/worldEconomy");
+        return await worldEconomy.getWorldLore(input.worldId, input.category);
+      }),
+
+    // Get location effects
+    locationEffects: protectedProcedure
+      .input(z.object({ cityId: z.number(), worldId: z.number() }))
+      .query(async ({ input }) => {
+        const { worldEconomy } = await import("./services/worldEconomy");
+        return await worldEconomy.getLocationEffects(input.cityId, input.worldId);
+      }),
+
+    // List all worlds
+    list: protectedProcedure.query(async () => {
+      const { drizzle } = await import("drizzle-orm/mysql2");
+      const { worlds } = await import("../drizzle/schema");
+      const { eq } = await import("drizzle-orm");
+      const db = drizzle(process.env.DATABASE_URL!);
+      
+      return db.select().from(worlds).where(eq(worlds.isActive, true));
+    }),
+
+    // Get active world events
+    events: protectedProcedure
+      .input(z.object({ worldId: z.number() }))
+      .query(async ({ input }) => {
+        const { drizzle } = await import("drizzle-orm/mysql2");
+        const { worldEvents } = await import("../drizzle/schema");
+        const { eq, and } = await import("drizzle-orm");
+        const db = drizzle(process.env.DATABASE_URL!);
+        
+        return db.select()
+          .from(worldEvents)
+          .where(and(
+            eq(worldEvents.worldId, input.worldId),
+            eq(worldEvents.isActive, true)
+          ));
+      }),
+  }),
+
+  // ============================================================================
+  // EVENT BRIDGE ROUTES
+  // ============================================================================
+  events: router({
+    // Propagate a business event to narrative
+    propagateBusiness: protectedProcedure
+      .input(
+        z.object({
+          type: z.enum(["bankruptcy", "merger", "market_crash", "expansion", "layoff", "innovation", "scandal", "success"]),
+          companyId: z.number(),
+          magnitude: z.number().min(1).max(100),
+          description: z.string(),
+          affectedResources: z.array(z.number()).optional(),
+          affectedCities: z.array(z.number()).optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { eventBridge } = await import("./services/eventBridge");
+        return await eventBridge.propagateBusinessEvent(input);
+      }),
+
+    // Schedule a future event
+    schedule: protectedProcedure
+      .input(
+        z.object({
+          worldId: z.number().optional(),
+          type: z.enum(["world_event", "agent_action", "market_change", "narrative_trigger"]),
+          triggerType: z.enum(["time_based", "condition_based", "recurring"]),
+          triggerTurn: z.number().optional(),
+          eventData: z.record(z.string(), z.unknown()),
+          priority: z.number().min(1).max(100).optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { eventBridge } = await import("./services/eventBridge");
+        return await eventBridge.scheduleEvent(input);
+      }),
+
+    // Get event propagation history
+    history: protectedProcedure
+      .input(z.object({ limit: z.number().min(1).max(50).optional() }))
+      .query(async ({ input }) => {
+        const { drizzle } = await import("drizzle-orm/mysql2");
+        const { eventPropagation } = await import("../drizzle/schema");
+        const { desc } = await import("drizzle-orm");
+        const db = drizzle(process.env.DATABASE_URL!);
+        
+        return db.select()
+          .from(eventPropagation)
+          .orderBy(desc(eventPropagation.createdAt))
+          .limit(input.limit || 20);
+      }),
+  }),
+});
 export type AppRouter = typeof appRouter;
