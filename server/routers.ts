@@ -699,6 +699,359 @@ export const appRouter = router({
   }),
 
   // ============================================================================
+  // SUPPLY CHAIN ROUTES (Phase 9)
+  // ============================================================================
+  supplyChain: router({
+    // Get available routes
+    routes: protectedProcedure
+      .input(
+        z.object({
+          fromCityId: z.number().optional(),
+          toCityId: z.number().optional(),
+        }).optional()
+      )
+      .query(async ({ input }) => {
+        const { supplyChainService } = await import("./services/phase9");
+        return await supplyChainService.getRoutes(input?.fromCityId, input?.toCityId);
+      }),
+
+    // Calculate shipping cost
+    calculateShipping: protectedProcedure
+      .input(
+        z.object({
+          fromUnitId: z.number(),
+          toUnitId: z.number(),
+          quantity: z.number().positive(),
+        })
+      )
+      .query(async ({ input }) => {
+        const { supplyChainService } = await import("./services/phase9");
+        return await supplyChainService.calculateShippingCost(
+          input.fromUnitId,
+          input.toUnitId,
+          input.quantity
+        );
+      }),
+
+    // Ship goods between units
+    ship: protectedProcedure
+      .input(
+        z.object({
+          fromUnitId: z.number(),
+          toUnitId: z.number(),
+          resourceTypeId: z.number(),
+          quantity: z.number().positive(),
+          contractId: z.number().optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) throw new Error("No company found");
+
+        const { supplyChainService } = await import("./services/phase9");
+        const state = await getGameState();
+
+        return await supplyChainService.shipGoods(
+          company.id,
+          input.fromUnitId,
+          input.toUnitId,
+          input.resourceTypeId,
+          input.quantity,
+          state?.currentTurn || 1,
+          input.contractId
+        );
+      }),
+
+    // Get company shipments
+    shipments: protectedProcedure
+      .input(
+        z.object({
+          status: z.enum(["pending", "in_transit", "delivered", "delayed", "lost"]).optional(),
+        }).optional()
+      )
+      .query(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) return [];
+
+        const { supplyChainService } = await import("./services/phase9");
+        return await supplyChainService.getShipments(company.id, input?.status);
+      }),
+
+    // Get incoming shipments for a unit
+    incoming: protectedProcedure
+      .input(z.object({ unitId: z.number() }))
+      .query(async ({ input }) => {
+        const { supplyChainService } = await import("./services/phase9");
+        return await supplyChainService.getIncomingShipments(input.unitId);
+      }),
+
+    // Get warehouse info
+    warehouse: protectedProcedure
+      .input(z.object({ unitId: z.number() }))
+      .query(async ({ input }) => {
+        const { supplyChainService } = await import("./services/phase9");
+        return await supplyChainService.getWarehouse(input.unitId);
+      }),
+  }),
+
+  // ============================================================================
+  // CONTRACT ROUTES (Phase 9)
+  // ============================================================================
+  contracts: router({
+    // Create a new contract
+    create: protectedProcedure
+      .input(
+        z.object({
+          buyerCompanyId: z.number(),
+          title: z.string().min(2).max(256),
+          description: z.string().optional(),
+          startTurn: z.number(),
+          endTurn: z.number(),
+          deliveryFrequency: z.enum(["per_turn", "weekly", "monthly", "quarterly", "one_time"]).optional(),
+          latePenaltyPercent: z.number().min(0).max(100).optional(),
+          qualityPenaltyPercent: z.number().min(0).max(100).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) throw new Error("No company found");
+
+        const { contractService } = await import("./services/phase9");
+        return await contractService.createContract(company.id, input.buyerCompanyId, input);
+      }),
+
+    // Add item to contract
+    addItem: protectedProcedure
+      .input(
+        z.object({
+          contractId: z.number(),
+          resourceTypeId: z.number(),
+          quantityPerDelivery: z.number().positive(),
+          totalQuantity: z.number().positive(),
+          pricePerUnit: z.number().positive(),
+          minQuality: z.number().min(0).max(1).optional(),
+          fromUnitId: z.number().optional(),
+          toUnitId: z.number().optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { contractService } = await import("./services/phase9");
+        return await contractService.addContractItem(input.contractId, {
+          resourceTypeId: input.resourceTypeId,
+          quantityPerDelivery: input.quantityPerDelivery.toFixed(4),
+          totalQuantity: input.totalQuantity.toFixed(4),
+          pricePerUnit: input.pricePerUnit.toFixed(2),
+          minQuality: input.minQuality?.toFixed(2),
+          fromUnitId: input.fromUnitId,
+          toUnitId: input.toUnitId,
+        });
+      }),
+
+    // Get contracts for current company
+    list: protectedProcedure
+      .input(
+        z.object({
+          status: z.enum(["draft", "proposed", "negotiating", "active", "completed", "cancelled", "breached"]).optional(),
+        }).optional()
+      )
+      .query(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) return [];
+
+        const { contractService } = await import("./services/phase9");
+        return await contractService.getContracts(company.id, input?.status);
+      }),
+
+    // Get contract with items
+    byId: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const { contractService } = await import("./services/phase9");
+        return await contractService.getContractWithItems(input.id);
+      }),
+
+    // Propose a contract
+    propose: protectedProcedure
+      .input(z.object({ contractId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) throw new Error("No company found");
+
+        const { contractService } = await import("./services/phase9");
+        return await contractService.proposeContract(input.contractId, company.id);
+      }),
+
+    // Accept a contract
+    accept: protectedProcedure
+      .input(z.object({ contractId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) throw new Error("No company found");
+
+        const { contractService } = await import("./services/phase9");
+        return await contractService.acceptContract(input.contractId, company.id);
+      }),
+
+    // Reject a contract
+    reject: protectedProcedure
+      .input(z.object({ contractId: z.number() }))
+      .mutation(async ({ input }) => {
+        const { contractService } = await import("./services/phase9");
+        return await contractService.rejectContract(input.contractId);
+      }),
+  }),
+
+  // ============================================================================
+  // QUALITY CONTROL ROUTES (Phase 9)
+  // ============================================================================
+  quality: router({
+    // Get quality standards
+    standards: protectedProcedure.query(async ({ ctx }) => {
+      const company = await getCompanyByUserId(ctx.user.id);
+      if (!company) throw new Error("No company found");
+
+      const { qualityService } = await import("./services/phase9");
+      return await qualityService.getQualityStandards(company.id);
+    }),
+
+    // Update quality standards
+    updateStandards: protectedProcedure
+      .input(
+        z.object({
+          inputQualityThreshold: z.number().min(0).max(1).optional(),
+          outputQualityTarget: z.number().min(0).max(1).optional(),
+          inspectionFrequency: z.enum(["none", "random", "periodic", "every_batch"]).optional(),
+          inspectionRigor: z.number().min(1).max(100).optional(),
+          qualityBonusEnabled: z.boolean().optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) throw new Error("No company found");
+
+        const { qualityService } = await import("./services/phase9");
+        return await qualityService.updateQualityStandards(company.id, {
+          inputQualityThreshold: input.inputQualityThreshold?.toFixed(2),
+          outputQualityTarget: input.outputQualityTarget?.toFixed(2),
+          inspectionFrequency: input.inspectionFrequency,
+          inspectionRigor: input.inspectionRigor,
+          qualityBonusEnabled: input.qualityBonusEnabled,
+        });
+      }),
+
+    // Perform quality inspection
+    inspect: protectedProcedure
+      .input(
+        z.object({
+          businessUnitId: z.number(),
+          resourceTypeId: z.number(),
+          batchSize: z.number().positive(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const { qualityService } = await import("./services/phase9");
+        const state = await getGameState();
+
+        return await qualityService.performInspection(
+          input.businessUnitId,
+          input.resourceTypeId,
+          input.batchSize,
+          state?.currentTurn || 1
+        );
+      }),
+
+    // Get inspection history
+    inspections: protectedProcedure
+      .input(z.object({ unitId: z.number(), limit: z.number().min(1).max(100).optional() }))
+      .query(async ({ input }) => {
+        const { qualityService } = await import("./services/phase9");
+        return await qualityService.getInspectionHistory(input.unitId, input.limit);
+      }),
+  }),
+
+  // ============================================================================
+  // TECHNOLOGY ROUTES (Phase 9)
+  // ============================================================================
+  technology: router({
+    // Get all technologies
+    all: protectedProcedure.query(async () => {
+      const { technologyService } = await import("./services/phase9");
+      return await technologyService.getAllTechnologies();
+    }),
+
+    // Get company's researched technologies
+    mine: protectedProcedure.query(async ({ ctx }) => {
+      const company = await getCompanyByUserId(ctx.user.id);
+      if (!company) return [];
+
+      const { technologyService } = await import("./services/phase9");
+      return await technologyService.getCompanyTechnologies(company.id);
+    }),
+
+    // Get available technologies for research
+    available: protectedProcedure.query(async ({ ctx }) => {
+      const company = await getCompanyByUserId(ctx.user.id);
+      if (!company) return [];
+
+      const { technologyService } = await import("./services/phase9");
+      return await technologyService.getAvailableTechnologies(company.id);
+    }),
+
+    // Start researching a technology
+    startResearch: protectedProcedure
+      .input(z.object({ technologyId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) throw new Error("No company found");
+
+        const { technologyService } = await import("./services/phase9");
+        return await technologyService.startResearch(company.id, input.technologyId);
+      }),
+
+    // Check if company has technology
+    hasTech: protectedProcedure
+      .input(z.object({ technologyId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const company = await getCompanyByUserId(ctx.user.id);
+        if (!company) return false;
+
+        const { technologyService } = await import("./services/phase9");
+        return await technologyService.hasTechnology(company.id, input.technologyId);
+      }),
+  }),
+
+  // ============================================================================
+  // TURN PROCESSING ROUTES (Phase 9)
+  // ============================================================================
+  turn: router({
+    // Process the current turn (admin only or automated)
+    process: protectedProcedure.mutation(async ({ ctx }) => {
+      // In a real game, this would be automated or admin-only
+      const { turnProcessingService } = await import("./services/phase9");
+      const result = await turnProcessingService.processTurn();
+
+      if (result.success) {
+        await createNotification({
+          userId: ctx.user.id,
+          type: "info",
+          title: "Turn Processed",
+          message: `Turn ${(result.details.turn as number) || 0} has been completed.`,
+        });
+      }
+
+      return result;
+    }),
+
+    // Get turn processing history
+    history: protectedProcedure
+      .input(z.object({ limit: z.number().min(1).max(50).optional() }).optional())
+      .query(async ({ input }) => {
+        const { turnProcessingService } = await import("./services/phase9");
+        return await turnProcessingService.getTurnHistory(input?.limit);
+      }),
+  }),
+
+  // ============================================================================
   // EVENT BRIDGE ROUTES
   // ============================================================================
   events: router({
