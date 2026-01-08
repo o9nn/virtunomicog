@@ -737,3 +737,352 @@ export const loreEntriesRelations = relations(loreEntries, ({ one }) => ({
     references: [worlds.id],
   }),
 }));
+
+// ============================================================================
+// PHASE 9: ADVANCED BUSINESS MECHANICS
+// ============================================================================
+
+// ============================================================================
+// SUPPLY ROUTES - Logistics routes between cities
+// ============================================================================
+export const supplyRoutes = mysqlTable("supply_routes", {
+  id: int("id").autoincrement().primaryKey(),
+  fromCityId: int("fromCityId").notNull(),
+  toCityId: int("toCityId").notNull(),
+  distance: decimal("distance", { precision: 10, scale: 2 }).notNull(), // km
+  baseShippingCost: decimal("baseShippingCost", { precision: 12, scale: 2 }).notNull(), // per unit weight
+  transitTime: int("transitTime").default(1).notNull(), // in game turns
+  routeType: mysqlEnum("routeType", [
+    "road",
+    "rail",
+    "sea",
+    "air",
+  ]).default("road").notNull(),
+  reliability: decimal("reliability", { precision: 5, scale: 2 }).default("0.95").notNull(), // 0-1
+  maxCapacityPerTurn: decimal("maxCapacityPerTurn", { precision: 12, scale: 2 }).default("10000").notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+});
+
+export type SupplyRoute = typeof supplyRoutes.$inferSelect;
+export type InsertSupplyRoute = typeof supplyRoutes.$inferInsert;
+
+// ============================================================================
+// SHIPMENTS - Goods in transit between business units
+// ============================================================================
+export const shipments = mysqlTable("shipments", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull(),
+  fromUnitId: int("fromUnitId").notNull(),
+  toUnitId: int("toUnitId").notNull(),
+  routeId: int("routeId").notNull(),
+  resourceTypeId: int("resourceTypeId").notNull(),
+  quantity: decimal("quantity", { precision: 20, scale: 4 }).notNull(),
+  quality: decimal("quality", { precision: 5, scale: 2 }).default("1.00").notNull(),
+  shippingCost: decimal("shippingCost", { precision: 12, scale: 2 }).notNull(),
+  status: mysqlEnum("status", [
+    "pending",
+    "in_transit",
+    "delivered",
+    "delayed",
+    "lost",
+  ]).default("pending").notNull(),
+  departureTurn: int("departureTurn").notNull(),
+  expectedArrivalTurn: int("expectedArrivalTurn").notNull(),
+  actualArrivalTurn: int("actualArrivalTurn"),
+  contractId: int("contractId"), // Optional: linked to a contract
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Shipment = typeof shipments.$inferSelect;
+export type InsertShipment = typeof shipments.$inferInsert;
+
+// ============================================================================
+// WAREHOUSES - Dedicated storage facilities with special features
+// ============================================================================
+export const warehouses = mysqlTable("warehouses", {
+  id: int("id").autoincrement().primaryKey(),
+  businessUnitId: int("businessUnitId").notNull().unique(),
+  storageCapacity: decimal("storageCapacity", { precision: 12, scale: 2 }).default("1000").notNull(),
+  usedCapacity: decimal("usedCapacity", { precision: 12, scale: 2 }).default("0").notNull(),
+  temperatureControlled: boolean("temperatureControlled").default(false).notNull(),
+  securityLevel: int("securityLevel").default(1).notNull(), // 1-5
+  handlingEfficiency: decimal("handlingEfficiency", { precision: 5, scale: 2 }).default("1.00").notNull(),
+  operatingCostPerTurn: decimal("operatingCostPerTurn", { precision: 12, scale: 2 }).default("500").notNull(),
+  preservationBonus: decimal("preservationBonus", { precision: 5, scale: 2 }).default("0.00").notNull(), // Quality loss reduction
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Warehouse = typeof warehouses.$inferSelect;
+export type InsertWarehouse = typeof warehouses.$inferInsert;
+
+// ============================================================================
+// CONTRACTS - Long-term supply agreements between players
+// ============================================================================
+export const contracts = mysqlTable("contracts", {
+  id: int("id").autoincrement().primaryKey(),
+  sellerCompanyId: int("sellerCompanyId").notNull(),
+  buyerCompanyId: int("buyerCompanyId").notNull(),
+  title: varchar("title", { length: 256 }).notNull(),
+  description: text("description"),
+  status: mysqlEnum("status", [
+    "draft",
+    "proposed",
+    "negotiating",
+    "active",
+    "completed",
+    "cancelled",
+    "breached",
+  ]).default("draft").notNull(),
+  startTurn: int("startTurn").notNull(),
+  endTurn: int("endTurn").notNull(),
+  deliveryFrequency: mysqlEnum("deliveryFrequency", [
+    "per_turn",
+    "weekly",
+    "monthly",
+    "quarterly",
+    "one_time",
+  ]).default("per_turn").notNull(),
+  // Penalty terms
+  latePenaltyPercent: decimal("latePenaltyPercent", { precision: 5, scale: 2 }).default("5.00").notNull(),
+  qualityPenaltyPercent: decimal("qualityPenaltyPercent", { precision: 5, scale: 2 }).default("10.00").notNull(),
+  breachPenalty: decimal("breachPenalty", { precision: 20, scale: 2 }).default("0").notNull(),
+  // Totals
+  totalValue: decimal("totalValue", { precision: 20, scale: 2 }).default("0").notNull(),
+  totalDelivered: decimal("totalDelivered", { precision: 20, scale: 2 }).default("0").notNull(),
+  // Metadata
+  proposedBy: int("proposedBy").notNull(), // Company that initiated
+  signedAt: timestamp("signedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Contract = typeof contracts.$inferSelect;
+export type InsertContract = typeof contracts.$inferInsert;
+
+// ============================================================================
+// CONTRACT ITEMS - Specific goods and terms within a contract
+// ============================================================================
+export const contractItems = mysqlTable("contract_items", {
+  id: int("id").autoincrement().primaryKey(),
+  contractId: int("contractId").notNull(),
+  resourceTypeId: int("resourceTypeId").notNull(),
+  quantityPerDelivery: decimal("quantityPerDelivery", { precision: 20, scale: 4 }).notNull(),
+  totalQuantity: decimal("totalQuantity", { precision: 20, scale: 4 }).notNull(),
+  deliveredQuantity: decimal("deliveredQuantity", { precision: 20, scale: 4 }).default("0").notNull(),
+  pricePerUnit: decimal("pricePerUnit", { precision: 12, scale: 2 }).notNull(),
+  minQuality: decimal("minQuality", { precision: 5, scale: 2 }).default("0.80").notNull(),
+  fromUnitId: int("fromUnitId"), // Seller's source unit
+  toUnitId: int("toUnitId"), // Buyer's destination unit
+});
+
+export type ContractItem = typeof contractItems.$inferSelect;
+export type InsertContractItem = typeof contractItems.$inferInsert;
+
+// ============================================================================
+// CONTRACT DELIVERIES - Record of actual deliveries against contracts
+// ============================================================================
+export const contractDeliveries = mysqlTable("contract_deliveries", {
+  id: int("id").autoincrement().primaryKey(),
+  contractId: int("contractId").notNull(),
+  contractItemId: int("contractItemId").notNull(),
+  shipmentId: int("shipmentId"),
+  quantity: decimal("quantity", { precision: 20, scale: 4 }).notNull(),
+  quality: decimal("quality", { precision: 5, scale: 2 }).notNull(),
+  deliveryTurn: int("deliveryTurn").notNull(),
+  status: mysqlEnum("status", [
+    "pending",
+    "delivered",
+    "late",
+    "rejected",
+  ]).default("pending").notNull(),
+  penaltyApplied: decimal("penaltyApplied", { precision: 12, scale: 2 }).default("0").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ContractDelivery = typeof contractDeliveries.$inferSelect;
+export type InsertContractDelivery = typeof contractDeliveries.$inferInsert;
+
+// ============================================================================
+// QUALITY INSPECTIONS - Quality control records
+// ============================================================================
+export const qualityInspections = mysqlTable("quality_inspections", {
+  id: int("id").autoincrement().primaryKey(),
+  businessUnitId: int("businessUnitId").notNull(),
+  resourceTypeId: int("resourceTypeId").notNull(),
+  batchSize: decimal("batchSize", { precision: 20, scale: 4 }).notNull(),
+  sampleSize: decimal("sampleSize", { precision: 20, scale: 4 }).notNull(),
+  measuredQuality: decimal("measuredQuality", { precision: 5, scale: 2 }).notNull(),
+  passThreshold: decimal("passThreshold", { precision: 5, scale: 2 }).default("0.80").notNull(),
+  passed: boolean("passed").notNull(),
+  defectsFound: int("defectsFound").default(0).notNull(),
+  defectTypes: json("defectTypes").$type<string[]>(),
+  inspectorQualification: decimal("inspectorQualification", { precision: 5, scale: 2 }).default("1.00").notNull(),
+  notes: text("notes"),
+  turn: int("turn").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type QualityInspection = typeof qualityInspections.$inferSelect;
+export type InsertQualityInspection = typeof qualityInspections.$inferInsert;
+
+// ============================================================================
+// QUALITY STANDARDS - Company quality policies
+// ============================================================================
+export const qualityStandards = mysqlTable("quality_standards", {
+  id: int("id").autoincrement().primaryKey(),
+  companyId: int("companyId").notNull().unique(),
+  inputQualityThreshold: decimal("inputQualityThreshold", { precision: 5, scale: 2 }).default("0.70").notNull(),
+  outputQualityTarget: decimal("outputQualityTarget", { precision: 5, scale: 2 }).default("0.90").notNull(),
+  inspectionFrequency: mysqlEnum("inspectionFrequency", [
+    "none",
+    "random",
+    "periodic",
+    "every_batch",
+  ]).default("periodic").notNull(),
+  inspectionRigor: int("inspectionRigor").default(50).notNull(), // 1-100, affects cost and accuracy
+  qualityBonusEnabled: boolean("qualityBonusEnabled").default(true).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type QualityStandard = typeof qualityStandards.$inferSelect;
+export type InsertQualityStandard = typeof qualityStandards.$inferInsert;
+
+// ============================================================================
+// TURN PROCESSING LOG - Track game turn processing
+// ============================================================================
+export const turnProcessingLog = mysqlTable("turn_processing_log", {
+  id: int("id").autoincrement().primaryKey(),
+  turn: int("turn").notNull(),
+  phase: mysqlEnum("phase", [
+    "start",
+    "production",
+    "shipments",
+    "contracts",
+    "salaries",
+    "maintenance",
+    "taxes",
+    "events",
+    "complete",
+  ]).notNull(),
+  status: mysqlEnum("status", [
+    "pending",
+    "processing",
+    "completed",
+    "failed",
+  ]).default("pending").notNull(),
+  details: json("details").$type<Record<string, unknown>>(),
+  error: text("error"),
+  startedAt: timestamp("startedAt"),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type TurnProcessingLog = typeof turnProcessingLog.$inferSelect;
+export type InsertTurnProcessingLog = typeof turnProcessingLog.$inferInsert;
+
+// ============================================================================
+// PHASE 9 RELATIONS
+// ============================================================================
+export const supplyRoutesRelations = relations(supplyRoutes, ({ one }) => ({
+  fromCity: one(cities, {
+    fields: [supplyRoutes.fromCityId],
+    references: [cities.id],
+  }),
+  toCity: one(cities, {
+    fields: [supplyRoutes.toCityId],
+    references: [cities.id],
+  }),
+}));
+
+export const shipmentsRelations = relations(shipments, ({ one }) => ({
+  company: one(companies, {
+    fields: [shipments.companyId],
+    references: [companies.id],
+  }),
+  fromUnit: one(businessUnits, {
+    fields: [shipments.fromUnitId],
+    references: [businessUnits.id],
+  }),
+  toUnit: one(businessUnits, {
+    fields: [shipments.toUnitId],
+    references: [businessUnits.id],
+  }),
+  route: one(supplyRoutes, {
+    fields: [shipments.routeId],
+    references: [supplyRoutes.id],
+  }),
+  resourceType: one(resourceTypes, {
+    fields: [shipments.resourceTypeId],
+    references: [resourceTypes.id],
+  }),
+  contract: one(contracts, {
+    fields: [shipments.contractId],
+    references: [contracts.id],
+  }),
+}));
+
+export const warehousesRelations = relations(warehouses, ({ one }) => ({
+  businessUnit: one(businessUnits, {
+    fields: [warehouses.businessUnitId],
+    references: [businessUnits.id],
+  }),
+}));
+
+export const contractsRelations = relations(contracts, ({ one, many }) => ({
+  seller: one(companies, {
+    fields: [contracts.sellerCompanyId],
+    references: [companies.id],
+  }),
+  buyer: one(companies, {
+    fields: [contracts.buyerCompanyId],
+    references: [companies.id],
+  }),
+  items: many(contractItems),
+  deliveries: many(contractDeliveries),
+}));
+
+export const contractItemsRelations = relations(contractItems, ({ one }) => ({
+  contract: one(contracts, {
+    fields: [contractItems.contractId],
+    references: [contracts.id],
+  }),
+  resourceType: one(resourceTypes, {
+    fields: [contractItems.resourceTypeId],
+    references: [resourceTypes.id],
+  }),
+}));
+
+export const contractDeliveriesRelations = relations(contractDeliveries, ({ one }) => ({
+  contract: one(contracts, {
+    fields: [contractDeliveries.contractId],
+    references: [contracts.id],
+  }),
+  contractItem: one(contractItems, {
+    fields: [contractDeliveries.contractItemId],
+    references: [contractItems.id],
+  }),
+  shipment: one(shipments, {
+    fields: [contractDeliveries.shipmentId],
+    references: [shipments.id],
+  }),
+}));
+
+export const qualityInspectionsRelations = relations(qualityInspections, ({ one }) => ({
+  businessUnit: one(businessUnits, {
+    fields: [qualityInspections.businessUnitId],
+    references: [businessUnits.id],
+  }),
+  resourceType: one(resourceTypes, {
+    fields: [qualityInspections.resourceTypeId],
+    references: [resourceTypes.id],
+  }),
+}));
+
+export const qualityStandardsRelations = relations(qualityStandards, ({ one }) => ({
+  company: one(companies, {
+    fields: [qualityStandards.companyId],
+    references: [companies.id],
+  }),
+}));

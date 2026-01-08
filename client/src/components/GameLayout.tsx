@@ -41,6 +41,9 @@ import {
   Cog,
   Brain,
   Globe,
+  Truck,
+  FlaskConical,
+  FileText,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -49,8 +52,11 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
   { icon: Factory, label: "Business Units", path: "/units" },
   { icon: Cog, label: "Production", path: "/production" },
+  { icon: Truck, label: "Supply Chain", path: "/supply-chain" },
   { icon: ShoppingCart, label: "Market", path: "/market" },
+  { icon: FileText, label: "Contracts", path: "/contracts" },
   { icon: Wallet, label: "Finance", path: "/finance" },
+  { icon: FlaskConical, label: "Research", path: "/research" },
   { icon: Brain, label: "AI Agents", path: "/agents" },
   { icon: Globe, label: "World Events", path: "/world" },
   { icon: Trophy, label: "Leaderboard", path: "/leaderboard" },
